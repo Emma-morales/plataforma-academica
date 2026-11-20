@@ -1,10 +1,11 @@
 
 from django.contrib import admin
 from django.urls import include, path
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+
 
 urlpatterns = [
-    path("", lambda request: render(request, "home.html")),
+    path("", lambda request: redirect("accounts:login")),
 
     path("admin/", admin.site.urls),
     path("accounts/", include("accounts.urls")),
