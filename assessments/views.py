@@ -249,7 +249,6 @@ JUDGE0_URL = os.getenv(
 )
 
 
-@teacher_required
 @ensure_csrf_cookie
 def forms_page(request):
     return render(request, "assessments/form.html")
