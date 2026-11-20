@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Formularios</title>
+    <style>
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            background: #f9fafb;
+            color: #111827;
+            font-family: Arial, sans-serif
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto
+        }
+
+        .panel {
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px
+        }
+
+        h1, h2 {
+            margin-top: 0
+        }
+
+        h2 {
+            font-size: 19px;
+            white-space: pre-wrap
+        }
+
+        label {
+            display: block;
+            margin: 12px 0 7px;
+            font-weight: 500
+        }
+
+        textarea, input, select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #111827;
+            font: 14px Consolas, "Courier New", monospace
+        }
+
+        textarea:focus, input:focus, select:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 1px #2563eb
+        }
+
+        textarea {
+            resize: vertical;
+            line-height: 1.5
+        }
+
+        input[type=checkbox], input[type=radio] {
+            width: auto;
+            margin: 0
+        }
+
+        label.check {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin: 8px 0
+        }
+
+        button, .btn {
+            display: inline-block;
+            padding: 11px 16px;
+            border: 0;
+            border-radius: 6px;
+            background: #2563eb;
+            color: #fff;
+            cursor: pointer;
+            font: 14px Arial, sans-serif;
+            text-decoration: none
+        }
+
+        button:hover, .btn:hover {
+            background: #1d4ed8
+        }
+
+        button:disabled {
+            opacity: .5;
+            cursor: not-allowed
+        }
+
+        .secondary {
+            background: #e5e7eb;
+            color: #374151
+        }
+
+        .secondary:hover {
+            background: #d1d5db
+        }
+
+        .small {
+            padding: 6px 10px
+        }
+
+        .toolbar, .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 14px;
+            align-items: center
+        }
+
+        .row {
+            margin: 8px 0;
+            flex-wrap: nowrap
+        }
+
+        .row > input {
+            flex: 1
+        }
+
+        .row > input[type=checkbox], .row > input[type=radio] {
+            flex: none
+        }
+
+        .qimg {
+            display: block;
+            max-width: 100%;
+            max-height: 360px;
+            margin: 10px 0;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            background: #fff
+        }
+
+        .item {
+            justify-content: space-between;
+            border-bottom: 1px solid #e5e7eb;
+            padding-bottom: 8px
+        }
+
+        .muted {
+            color: #6b7280;
+            font-size: 13px;
+            line-height: 1.5
+        }
+
+        .msg {
+            color: #dc2626;
+            min-height: 20px;
+            margin-top: 10px
+        }
+
+        .ok {
+            color: #16a34a
+        }
+
+        .status {
+            margin: 12px 0;
+            color: #2563eb
+        }
+
+        .code {
+            min-height: 200px
+        }
+
+        .term {
+            min-height: 160px;
+            max-height: 420px;
+            overflow: auto;
+            padding: 16px;
+            background: #f3f4f6;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            color: #1f2937;
+            font: 14px/1.6 Consolas, "Courier New", monospace;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            cursor: text
+        }
+
+        .term .err {
+            color: #dc2626
+        }
+
+        .term .info {
+            color: #6b7280
+        }
+
+        .termIn {
+            display: inline-block;
+            width: 2ch;
+            max-width: 100%;
+            padding: 0;
+            border: 0;
+            border-bottom: 1px solid #16a34a;
+            border-radius: 0;
+            background: transparent;
+            color: #1f2937;
+            font: inherit;
+            outline: none;
+            caret-color: #16a34a
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 12px
+            }
+
+            .panel {
+                padding: 14px
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container" id="app"></div>
+
+<script>
+    // Si lo rellenas (p. ej. "/assessments/forms/") los datos se guardan en tu servidor Django;
+    // vacío = se guardan en este navegador (localStorage). Contrato del servidor:
+    //   GET API -> [formularios] · GET API+id+"/" -> formulario · POST API (JSON) -> formulario con id
+    //   POST API+id+"/responses/" (JSON) -> guarda las respuestas
+    const API = "/assessments/forms/";
+    const MARK = "@@JB_INPUT@@";
+    const TYPES = {choice: "Opción múltiple", text: "Texto abierto", code: "Código"};
+
+    // Mismo mecanismo de consola interactiva del compilador (cin / input() piden datos en la consola).
+    const CPP = String.raw`#include <iostream>
+#include <string>
+#include <cstdio>
+#include <cstdlib>
+#define sync_with_stdio(x) sync_with_stdio(true)
+#define srand(s) srand(JB_SEED)
+namespace jb_ {
+struct B : std::streambuf {
+  std::string l;
+  int_type underflow() override {
+    if (gptr() < egptr()) return traits_type::to_int_type(*gptr());
+    l.clear();
+    int c;
+    while ((c = std::getc(stdin)) != EOF) { l += (char)c; if (c == '\n') break; }
+    if (l.empty()) {
+      if (JB_EOF) return traits_type::eof();
+      std::cout.flush();
+      std::fputs("@MARK@", stdout);
+      std::fflush(stdout);
+      ::_Exit(0);
+    }
+    std::cout << l << std::flush;
+    setg(&l[0], &l[0], &l[0] + l.size());
+    return traits_type::to_int_type(*gptr());
+  }
+};
+B b_;
+struct H { H() { std::cin.rdbuf(&b_); } } h_;
+}
+#line 1
+`;
+    const PY = String.raw`import sys, os, builtins
+EOF = @EOF@
+class S:
+    def readline(self, *a):
+        l = sys.__stdin__.readline()
+        if not l:
+            if EOF: return ''
+            sys.stdout.write('@MARK@'); sys.stdout.flush(); os._exit(0)
+        sys.stdout.write(l)
+        return l
+    def read(self, *a):
+        r = ''
+        while True:
+            l = self.readline()
+            if not l: return r
+            r += l
+    def readlines(self, *a): return list(iter(self.readline, ''))
+    def __iter__(self): return iter(self.readline, '')
+    def isatty(self): return False
+sys.stdin = S()
+def inp(p=''):
+    sys.stdout.write(str(p)); sys.stdout.flush()
+    l = sys.stdin.readline()
+    if not l: raise EOFError('EOF when reading a line')
+    return l.rstrip('\n')
+builtins.input = inp
+`;
+
+    // ---------- utilidades ----------
+    const $app = document.getElementById("app");
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const ls = {
+        get: k => {
+            try {
+                return localStorage.getItem(k);
+            } catch {
+                return null;
+            }
+        },
+        set: (k, v) => {
+            try {
+                localStorage.setItem(k, v);
+                return true;
+            } catch {
+                return false;
+            }
+        },
+        del: k => {
+            try {
+                localStorage.removeItem(k);
+            } catch {
+            }
+        }
+    };
+    const csrf = () => document.cookie.split("; ").find(r => r.startsWith("csrftoken="))?.split("=")[1] || "";
+
+    // Crea elementos sin innerHTML (el texto siempre se inserta como texto).
+    const h = (tag, props = {}, ...kids) => {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(props)) {
+            if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+            else if (k === "class") e.className = v;
+            else e[k] = v;
+        }
+        e.append(...kids.flat().filter(x => x != null && x !== false));
+        return e;
+    };
+    const field = (text, el) => h("label", {}, text, el);
+
+    // Reduce la imagen (máx. 800 px, JPEG) para que ocupe poco dentro del formulario.
+    const shrink = file => new Promise((ok, fail) => {
+        if (!file.type.startsWith("image/")) return fail(new Error("El archivo debe ser una imagen."));
+        const url = URL.createObjectURL(file), im = new Image();
+        im.onload = () => {
+            if (!im.width || !im.height) {
+                URL.revokeObjectURL(url);
+                return fail(new Error("No se pudo leer la imagen."));
+            }
+            const k = Math.min(1, 800 / Math.max(im.width, im.height));
+            const c = h("canvas", {width: Math.round(im.width * k), height: Math.round(im.height * k)});
+            const x = c.getContext("2d");
+            x.fillStyle = "#fff";
+            x.fillRect(0, 0, c.width, c.height);
+            x.drawImage(im, 0, 0, c.width, c.height);
+            URL.revokeObjectURL(url);
+            ok(c.toDataURL("image/jpeg", 0.8));
+        };
+        im.onerror = () => {
+            URL.revokeObjectURL(url);
+            fail(new Error("No se pudo leer la imagen."));
+        };
+        im.src = url;
+    });
+
+    // ---------- almacenamiento ----------
+    const post = async (url, body) => {
+        const response = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrf()
+            },
+            body: JSON.stringify(body),
+            credentials: "same-origin"
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Error al enviar los datos.");
+        }
+
+        return data;
+    };
+
+    const db = {
+        async list() {
+            if (API) return (await fetch(API, {credentials: "same-origin"})).json();
+            return JSON.parse(ls.get("jb_forms") || "[]");
+        },
+        async get(id) {
+            if (API) return (await fetch(`${API}${id}/`, {credentials: "same-origin"})).json();
+            return (await db.list()).find(f => f.id === id);
+        },
+        async save(f) {
+            if (API) return post(API, f);
+            if (!ls.set("jb_forms", JSON.stringify([...await db.list(), f]))) {
+                throw new Error("El navegador no tiene espacio para guardarlo (¿imágenes muy pesadas?).");
+            }
+            return f;
+        },
+        async answer(fid, a) {
+            if (API) return post(`${API}${fid}/responses/`, a);
+
+            const k = "jb_resp_" + fid;
+            ls.set(
+                k,
+                JSON.stringify([...JSON.parse(ls.get(k) || "[]"), a])
+            );
+
+            return {saved: true};
+        }
+    };
+
+    // ---------- Judge0 (mismos endpoints de siempre) ----------
+    function source(lang, code, eof, seed) {
+        if (lang === "cpp") {
+            return `#define JB_EOF ${eof ? 1 : 0}\n#define JB_SEED ${seed}u\n` + CPP.replace("@MARK@", MARK) + code;
+        }
+        const pre = PY.replace("@MARK@", MARK).replace("@EOF@", eof ? "True" : "False");
+        return `exec(${JSON.stringify(pre)}, {})\n` + code;
+    }
+
+    async function judge(code, language, stdin) {
+        const res = await fetch("/assessments/run-code/", {
+            method: "POST",
+            headers: {"Content-Type": "application/x-www-form-urlencoded", "X-CSRFToken": csrf()},
+            body: new URLSearchParams({code, language, stdin}),
+            credentials: "same-origin"
+        });
+        const sub = await res.json();
+        if (!res.ok || !sub.token) throw new Error(sub.error || "No se pudo enviar el código.");
+
+        for (let i = 0; i < 60; i++) {
+            await sleep(i === 0 ? 600 : 400);
+            const check = await fetch(`/assessments/code-result/${sub.token}/`, {credentials: "same-origin"});
+            const r = await check.json();
+            if (!check.ok) throw new Error(r.error || "Error consultando el resultado.");
+            if (r.status?.id > 2) return r;
+        }
+        throw new Error("La ejecución tardó demasiado.");
+    }
+
+    // ---------- pregunta de código (editor + consola + contador de ejecuciones) ----------
+    function codeBlock(fid, q) {
+        const key = `jb_runs_${fid}_${q.id}`;
+        let used = parseInt(ls.get(key), 10) || 0, inputs = [], eof = false, seed = 1, runId = 0, lastOut = "";
+
+        const code = h("textarea", {class: "code", spellcheck: false, value: q.starter || ""});
+        const runBtn = h("button", {}, "▶ Ejecutar código");
+        const eofBtn = h("button", {class: "secondary", disabled: true}, "Fin de entrada (Ctrl+D)");
+        const counter = h("span", {class: "muted"});
+        const status = h("div", {class: "status"}, "Pulsa «Ejecutar código» para probar tu programa.");
+        const term = h("div", {class: "term"}, "La consola aparecerá aquí.");
+        const termIn = h("input", {class: "termIn", autocomplete: "off", spellcheck: false});
+
+        const refresh = () => {
+            counter.textContent = `Ejecuciones: ${used} de ${q.maxRuns}`;
+            runBtn.disabled = used >= q.maxRuns;
+        };
+        const show = (text, tail = []) => {
+            term.replaceChildren(text, ...tail.map(t => h("span", {class: t.cls}, t.text)));
+            term.scrollTop = term.scrollHeight;
+        };
+
+        async function execute() {
+            const id = ++runId;
+            termIn.remove();
+            eofBtn.disabled = true;
+            status.textContent = "Ejecutando...";
+            try {
+                const r = await judge(source(q.language, code.value, eof, seed), q.language,
+                    inputs.map(l => l + "\n").join(""));
+                if (id !== runId) return;
+
+                const raw = r.stdout || "", waiting = raw.includes(MARK);
+                lastOut = waiting ? raw.split(MARK)[0] : raw;
+
+                let err = [r.compile_output, r.stderr, r.message].filter(Boolean).join("\n");
+                if (q.language === "python") {
+                    err = err.replace(/line (\d+)/g, (m, n) => "line " + Math.max(1, n - 1));
+                }
+                const tail = [];
+                if (err) tail.push({cls: "err", text: "\n" + err});
+                if (!waiting) {
+                    tail.push({
+                        cls: "info",
+                        text: `\n[Programa finalizado: ${r.status?.description || "N/D"}, ${r.time ?? "N/D"} s]`
+                    });
+                }
+                show(lastOut, tail);
+
+                if (waiting) {
+                    termIn.value = "";
+                    termIn.style.width = "2ch";
+                    term.append(termIn);
+                    term.scrollTop = term.scrollHeight;
+                    termIn.focus();
+                    eofBtn.disabled = false;
+                }
+                status.textContent = waiting
+                    ? "El programa espera datos: escríbelos en la consola y pulsa Enter."
+                    : "Ejecución finalizada.";
+            } catch (e) {
+                if (id !== runId) return;
+                show(lastOut, [{cls: "err", text: "\nError: " + e.message}]);
+                status.textContent = "No se pudo completar la ejecución.";
+            }
+        }
+
+        const sendEof = () => {
+            if (eofBtn.disabled) return;
+            eof = true;
+            show(lastOut);
+            execute();
+        };
+
+        termIn.addEventListener("input", () => {
+            termIn.style.width = Math.max(2, termIn.value.length + 1) + "ch";
+        });
+        termIn.addEventListener("keydown", e => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                inputs.push(termIn.value);
+                lastOut += termIn.value + "\n";
+                show(lastOut);
+                execute();
+            } else if (e.ctrlKey && e.key.toLowerCase() === "d") {
+                e.preventDefault();
+                sendEof();
+            }
+        });
+        term.addEventListener("click", () => {
+            if (termIn.isConnected && !getSelection().toString()) termIn.focus();
+        });
+        eofBtn.addEventListener("click", sendEof);
+
+        // Solo cuenta el botón «Ejecutar»; las repeticiones internas por cada dato escrito no cuentan.
+        runBtn.addEventListener("click", () => {
+            if (used >= q.maxRuns) return;
+            ls.set(key, ++used);
+            refresh();
+            inputs = [];
+            eof = false;
+            lastOut = "";
+            seed = 1 + Math.floor(Math.random() * 1000000);
+            execute();
+        });
+
+        refresh();
+        return {
+            el: h("div", {}, code,
+                h("div", {class: "toolbar"}, runBtn, counter),
+                status, term,
+                h("div", {class: "toolbar"}, eofBtn)),
+            get: () => ({code: code.value, runs: used})
+        };
+    }
+
+    // ---------- pantalla: inicio ----------
+
+    function logoutButton() {
+        const form = h("form", {
+            method: "POST",
+            action: "/accounts/logout/",
+            style: "display:inline;"
+        });
+
+        form.append(
+            h("input", {
+                type: "hidden",
+                name: "csrfmiddlewaretoken",
+                value: csrf()
+            }),
+            h("button", {
+                type: "submit",
+                class: "secondary"
+            }, "Cerrar sesión")
+        );
+
+        return form;
+    }
+
+
+    async function home() {
+        const forms = await db.list();
+
+
+        $app.append(
+            h("div", {
+                    style: "display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;"
+                },
+                h("h1", {}, "Formularios"),
+                logoutButton()
+            ),
+
+            h("p", {},
+                h("a", {
+                    class: "btn",
+                    href: "#nuevo"
+                }, "＋ Crear formulario")
+            ),
+
+
+            h("section", {class: "panel"},
+                forms.length
+                    ? forms.map(f => {
+                        const link = location.origin +
+                            "/assessments/forms/" + f.id + "/identify/";
+
+                        return h("div", {class: "row item"},
+                            h("span", {},
+                                `${f.title} (${f.questions.length} preguntas)`
+                            ),
+
+
+                            h("div", {class: "toolbar"},
+                                h("button", {
+                                    class: "secondary",
+                                    onclick: async () => {
+                                        try {
+                                            await navigator.clipboard.writeText(link);
+                                            alert("Enlace copiado correctamente.");
+                                        } catch {
+                                            alert("No se pudo copiar el enlace.");
+                                        }
+                                    }
+                                }, "Copiar enlace"),
+
+                                h("a", {
+                                    class: "btn secondary",
+                                    href: link,
+                                    target: "_blank"
+                                }, "Vista previa"),
+
+                                h("a", {
+                                    class: "btn",
+                                    href: "/assessments/grading/?form=" + f.id
+                                }, "Revisar entregas")
+                            )
+                        );
+                    })
+                    : h("p", {class: "muted"},
+                        "Aún no hay formularios. Crea el primero."
+                    )
+            )
+        );
+    }
+
+
+    // ---------- pantalla: crear formulario ----------
+    function builder() {
+        const qs = [];
+        const blank = () => [{t: "", ok: false}, {t: "", ok: false}];
+        let type = "choice", opts = blank(), draft = "", img = "", multi = false;
+        const title = h("input", {placeholder: "Ej.: Examen de arreglos en C++"});
+        const count = h("p", {class: "muted"});
+        const list = h("ol", {});
+        const editor = h("section", {class: "panel"});
+        const msg = h("div", {class: "msg"});
+
+        const drawList = () => {
+            count.textContent = qs.length ? "" : "Todavía no has agregado preguntas.";
+            list.replaceChildren(...qs.map((q, i) => h("li", {},
+                h("div", {class: "row item"},
+                    h("span", {}, `${TYPES[q.type]}${q.image ? " 🖼" : ""}: ${q.text || "(solo imagen)"}` + (q.type === "code" ? ` (máx. ${q.maxRuns} ejecuciones)` : "")),
+                    h("button", {
+                        class: "secondary small", onclick: () => {
+                            qs.splice(i, 1);
+                            drawList();
+                        }
+                    }, "Quitar")))));
+        };
+
+        function drawEditor() {
+            const text = h("textarea", {
+                rows: 2, value: draft, placeholder: "Escribe el enunciado de la pregunta",
+                oninput: e => {
+                    draft = e.target.value;
+                }
+            });
+            const points = h("input", {
+                type: "number",
+                min: 0.1,
+                step: 0.1,
+                value: 1
+            });
+            let extra = [], get = () => ({});
+            const imgBox = h("div");
+            const drawImg = () => imgBox.replaceChildren(...(img ? [
+                h("img", {class: "qimg", src: img, alt: "Imagen de la pregunta"}),
+                h("button", {
+                    class: "secondary small", onclick: () => {
+                        img = "";
+                        drawImg();
+                    }
+                }, "Quitar imagen")
+            ] : []));
+            const pick = h("input", {
+                type: "file", accept: "image/*",
+                onchange: async e => {
+                    const file = e.target.files[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    try {
+                        img = await shrink(file);
+                        msg.textContent = "";
+                        drawImg();
+                    } catch (err) {
+                        msg.className = "msg";
+                        msg.textContent = err.message;
+                    }
+                }
+            });
+            drawImg();
+
+            if (type === "choice") {
+                const multiBox = h("input", {
+                    type: "checkbox", checked: multi,
+                    onchange: e => {
+                        multi = e.target.checked;
+                        if (!multi) {
+                            let seen = false;
+                            opts.forEach(o => {
+                                if (o.ok && seen) o.ok = false;
+                                if (o.ok) seen = true;
+                            });
+                        }
+                        drawOpts();
+                    }
+                });
+                const box = h("div");
+                const drawOpts = () => box.replaceChildren(...opts.map((o, i) => h("div", {class: "row"},
+                    h("input", {
+                        type: multi ? "checkbox" : "radio", name: "ok", checked: o.ok, title: "Marcar como correcta",
+                        onchange: e => {
+                            if (multi) o.ok = e.target.checked; else opts.forEach((x, k) => {
+                                x.ok = k === i;
+                            });
+                        }
+                    }),
+                    h("input", {
+                        value: o.t, placeholder: "Opción " + (i + 1), oninput: e => {
+                            o.t = e.target.value;
+                        }
+                    }),
+                    h("button", {
+                        class: "secondary small", disabled: opts.length <= 2,
+                        onclick: () => {
+                            opts.splice(i, 1);
+                            drawOpts();
+                        }
+                    }, "✕"))));
+                drawOpts();
+                extra = [
+                    h("label", {class: "check"}, multiBox, "Permitir elegir varias respuestas"),
+                    h("p", {class: "muted"}, "Marca a la izquierda de cada opción la(s) respuesta(s) correcta(s)."),
+                    box,
+                    h("button", {
+                        class: "secondary small", onclick: () => {
+                            opts.push({t: "", ok: false});
+                            drawOpts();
+                        }
+                    }, "+ Agregar opción")
+                ];
+                get = () => {
+                    const o = opts.map(s => ({...s, t: s.t.trim()})).filter(s => s.t);
+                    if (o.length < 2) throw new Error("Escribe al menos 2 opciones.");
+                    const correct = o.flatMap((s, i) => s.ok ? [i] : []);
+                    if (!correct.length) throw new Error("Marca cuál es la respuesta correcta.");
+                    return {multiple: multi, options: o.map(s => s.t), correct};
+                };
+            } else if (type === "code") {
+                const lang = h("select", {}, h("option", {value: "cpp"}, "C++"));
+                const starter = h("textarea", {
+                    rows: 6,
+                    spellcheck: false,
+                    placeholder: "Opcional: código con el que empezará quien responda"
+                });
+                const runs = h("input", {type: "number", min: 1, value: 3});
+                extra = [
+                    field("Lenguaje", lang),
+                    field("Código inicial", starter),
+                    field("Máximo de veces que se puede ejecutar el programa", runs)
+                ];
+                get = () => {
+                    const n = parseInt(runs.value, 10);
+                    if (!(n >= 1)) throw new Error("El máximo de ejecuciones debe ser al menos 1.");
+                    return {language: lang.value, starter: starter.value, maxRuns: n};
+                };
+            }
+
+            editor.replaceChildren(
+                h("h2", {}, "Nueva pregunta"),
+                h("div", {class: "toolbar"}, ...Object.entries(TYPES).map(([k, v]) =>
+                    h("button", {
+                        class: k === type ? "" : "secondary", onclick: () => {
+                            type = k;
+                            drawEditor();
+                        }
+                    }, v))),
+                field("Enunciado", text),
+                field("Puntaje máximo", points),
+                field("Imagen (opcional)", pick),
+                imgBox,
+                ...extra,
+                h("div", {class: "toolbar"}, h("button", {
+                    onclick: () => {
+                        try {
+                            const t = text.value.trim();
+                            if (!t && !img) throw new Error("Escribe el enunciado o agrega una imagen.");
+                            const maxPoints = Number(points.value);
+
+                            if (!Number.isFinite(maxPoints) || maxPoints <= 0) {
+                                throw new Error("El puntaje debe ser mayor que cero.");
+                            }
+
+                            qs.push({id: uid(), type, text: t, image: img, maxPoints, ...get()});
+                            draft = "";
+                            img = "";
+                            multi = false;
+                            opts = blank();
+                            msg.className = "msg ok";
+                            msg.textContent = "Pregunta agregada. Agrega otra o termina el formulario.";
+                            drawList();
+                            drawEditor();
+                        } catch (e) {
+                            msg.className = "msg";
+                            msg.textContent = e.message;
+                        }
+                    }
+                }, "Agregar pregunta")));
+        }
+
+
+        async function finish() {
+            const t = title.value.trim();
+            msg.className = "msg";
+
+            if (!t) {
+                msg.textContent = "Ponle un título al formulario.";
+                return;
+            }
+
+            if (!qs.length) {
+                msg.textContent = "Agrega al menos una pregunta.";
+                return;
+            }
+
+            try {
+                const f = await db.save({
+                    id: uid(),
+                    title: t,
+                    created: Date.now(),
+                    questions: qs
+                });
+
+                const link = location.origin +
+                    "/assessments/forms/" + f.id + "/identify/";
+
+                $app.replaceChildren(
+                    h("section", {
+                            class: "panel",
+                            style: "text-align:center; padding:40px 20px;"
+                        },
+                        h("div", {
+                            style: "font-size:64px; color:#16a34a;"
+                        }, "✓"),
+
+                        h("h2", {}, "¡Formulario creado correctamente!"),
+
+                        h("p", {class: "muted"},
+                            "Tu evaluación ya está guardada y lista para compartir."
+                        ),
+
+                        h("label", {}, "Enlace para los estudiantes"),
+
+                        h("input", {
+                            value: link,
+                            readOnly: true
+                        }),
+
+                        h("div", {class: "toolbar"},
+                            h("button", {
+                                onclick: async () => {
+                                    try {
+                                        await navigator.clipboard.writeText(link);
+                                        alert("Enlace copiado correctamente.");
+                                    } catch {
+                                        alert("No se pudo copiar el enlace.");
+                                    }
+                                }
+                            }, "Copiar enlace"),
+
+                            h("a", {
+                                class: "btn secondary",
+                                href: "#"
+                            }, "Volver al inicio")
+                        )
+                    )
+                );
+
+            } catch (e) {
+                msg.textContent = "No se pudo guardar: " + e.message;
+            }
+        }
+
+        // Dibujar el editor de preguntas.
+        drawEditor();
+
+        // Mostrar el constructor en pantalla.
+        $app.append(
+            h("h1", {}, "Crear formulario"),
+
+            h("section", {class: "panel"},
+                field("Título del formulario", title),
+
+                h("div", {class: "toolbar"},
+                    h("button", {
+                        class: "secondary",
+                        onclick: () => {
+                            location.hash = "";
+                        }
+                    }, "Volver")
+                )
+            ),
+
+            h("section", {class: "panel"},
+                h("h2", {}, "Preguntas agregadas"),
+                count,
+                list
+            ),
+
+            editor,
+
+            msg,
+
+            h("div", {class: "toolbar"},
+                h("button", {
+                    onclick: finish
+                }, "Terminar formulario")
+            )
+        );
+    }
+
+    // ---------- pantalla: responder ----------
+
+    async function answer(id) {
+        const f = await db.get(id);
+
+        if (!f || !f.questions) {
+            $app.append(
+                h("p", {class: "muted"}, "No se encontró el formulario."),
+                h("a", {class: "btn secondary", href: "#"}, "Volver al inicio")
+            );
+            return;
+        }
+
+        const getters = [];
+        const msg = h("div", {class: "msg"});
+        const answerArea = h("div", {id: "answer-area"});
+
+// Bloquear pegar contenido.
+        answerArea.addEventListener("paste", e => {
+            e.preventDefault();
+            msg.textContent = "No está permitido pegar contenido en esta evaluación.";
+        });
+
+// Bloquear Ctrl + V y Cmd + V.
+        answerArea.addEventListener("keydown", e => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
+                e.preventDefault();
+                msg.textContent = "No está permitido pegar contenido en esta evaluación.";
+            }
+        });
+
+// Bloquear menú contextual.
+        answerArea.addEventListener("contextmenu", e => {
+            e.preventDefault();
+        });
+
+// Evitar insertar texto mediante arrastrar y soltar.
+        answerArea.addEventListener("drop", e => {
+            e.preventDefault();
+            msg.textContent = "No está permitido insertar contenido mediante arrastrar y soltar.";
+        });
+
+        $app.append(
+            h("h1", {}, f.title),
+            answerArea
+        );
+
+        f.questions.forEach((q, i) => {
+            let body, get;
+
+            if (q.type === "choice") {
+                const ins = q.options.map(o =>
+                    h("input", {
+                        type: q.multiple ? "checkbox" : "radio",
+                        name: "q" + i,
+                        value: o
+                    })
+                );
+
+                body = q.options.map((o, k) =>
+                    h("label", {class: "check"}, ins[k], o)
+                );
+
+                get = () => ins.flatMap((x, k) =>
+                    x.checked ? [k] : []
+                );
+
+            } else if (q.type === "text") {
+                const t = h("textarea", {
+                    rows: 4,
+                    placeholder: "Escribe tu respuesta"
+                });
+
+                body = t;
+                get = () => t.value;
+
+            } else {
+                const c = codeBlock(f.id, q);
+                body = c.el;
+                get = c.get;
+            }
+
+            getters.push(get);
+
+            answerArea.append(
+                h("section", {class: "panel"},
+                    h("h2", {}, `${i + 1}. ${q.text}`),
+
+                    q.image?.startsWith("data:image/")
+                        ? h("img", {
+                            class: "qimg",
+                            src: q.image,
+                            alt: "Imagen de la pregunta"
+                        })
+                        : null,
+
+                    q.type === "choice"
+                        ? h("p", {class: "muted"},
+                            q.multiple
+                                ? "Elige una o varias respuestas."
+                                : "Elige una respuesta."
+                        )
+                        : null,
+
+                    body
+                )
+            );
+        });
+
+        answerArea.append(
+            msg,
+            h("div", {class: "toolbar"},
+                h("button", {
+                    onclick: async e => {
+                        const b = e.target;
+                        b.disabled = true;
+                        msg.textContent = "";
+
+                        try {
+                            const answers = f.questions.map((q, i) => ({
+                                question: q.id,
+                                value: getters[i]()
+                            }));
+
+                            await db.answer(f.id, {
+                                at: Date.now(),
+                                answers
+                            });
+
+                            f.questions.forEach(q =>
+                                ls.del(`jb_runs_${f.id}_${q.id}`)
+                            );
+
+                            // Pantalla final para el estudiante
+                            $app.replaceChildren(
+                                h("section", {
+                                        class: "panel",
+                                        style: "text-align:center; padding:40px 20px;"
+                                    },
+                                    h("div", {
+                                        style: "font-size:64px; color:#16a34a; margin-bottom:16px;"
+                                    }, "✓"),
+
+                                    h("h2", {},
+                                        "¡Gracias por tu participación!"
+                                    ),
+
+                                    h("p", {class: "muted"},
+                                        "Tu evaluación fue enviada correctamente."
+                                    ),
+
+                                    h("p", {class: "muted"},
+                                        "Tus respuestas han sido registradas y serán revisadas por el profesor."
+                                    ),
+
+                                    h("p", {class: "ok"},
+                                        "Tu entrega fue registrada correctamente."
+                                    ),
+
+                                    h("p", {},
+                                        h("a", {
+                                            class: "btn",
+                                            href: `/assessments/forms/${f.id}/results/`
+                                        }, "Consultar mis resultados")
+                                    )
+                                )
+                            );
+
+                        } catch (err) {
+                            msg.textContent =
+                                "No se pudieron enviar: " + err.message;
+
+                            b.disabled = false;
+                        }
+                    }
+                }, "Enviar respuestas")
+            )
+        );
+    }
+
+
+    // ---------- rutas (#, #nuevo, #responder/<id>) ----------
+    async function route() {
+        const [view, id] = location.hash.slice(1).split("/");
+        $app.replaceChildren();
+        try {
+            if (view === "nuevo") builder();
+            else if (view === "responder") await answer(id);
+            else await home();
+        } catch (e) {
+            $app.append(h("p", {class: "msg"}, "Error: " + e.message));
+        }
+    }
+
+    addEventListener("hashchange", route);
+    route();
+</script>
+</body>
+</html>

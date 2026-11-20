@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Revisar entrega</title>
+
+    <style>
+        /* Paleta de colores y fuentes basadas en el diseño principal */
+        :root {
+            --bg-color: #f8f9fc;
+            --card-bg: #ffffff;
+            --text-color: #334155;
+            --heading-color: #0f172a;
+            --border-color: #e2e8f0;
+            --input-border: #cbd5e1;
+            --primary-btn: #2563eb;
+            --primary-hover: #1d4ed8;
+            --error-bg: #fef2f2;
+            --error-text: #ef4444;
+            --font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+        }
+
+        h1 {
+            color: var(--heading-color);
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 24px;
+            margin-top: 10px;
+        }
+
+        h2 {
+            color: var(--heading-color);
+            font-size: 20px;
+            font-weight: 600;
+            margin-top: 0;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        h3 {
+            color: var(--heading-color);
+            font-size: 16px;
+            font-weight: 600;
+            margin-top: 0;
+            margin-bottom: 12px;
+        }
+
+        p {
+            margin-top: 0;
+            margin-bottom: 12px;
+            font-size: 14.5px;
+            line-height: 1.5;
+        }
+
+        strong {
+            color: var(--heading-color);
+            font-weight: 600;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            margin-bottom: 20px;
+        }
+
+        .error-message {
+            background-color: var(--error-bg);
+            color: var(--error-text);
+            padding: 16px;
+            border-radius: 6px;
+            border: 1px solid #fecaca;
+            margin-bottom: 24px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .error-message p {
+            margin-bottom: 8px;
+        }
+
+        .error-message p:last-child {
+            margin-bottom: 0;
+        }
+
+        .back-link {
+            display: inline-block;
+            color: var(--primary-btn);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 14px;
+            margin-bottom: 16px;
+            transition: color 0.2s;
+        }
+
+        .back-link:hover {
+            color: var(--primary-hover);
+            text-decoration: underline;
+        }
+
+        pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            background-color: #f1f5f9;
+            color: #1e293b;
+            padding: 16px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 13.5px;
+            margin-bottom: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+            margin-top: 16px;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--heading-color);
+            margin-bottom: 8px;
+        }
+
+        input[type="number"],
+        textarea {
+            width: 100%;
+            padding: 10px 12px;
+            font-size: 14px;
+            color: var(--heading-color);
+            border: 1px solid var(--input-border);
+            border-radius: 6px;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            font-family: inherit;
+        }
+
+        input[type="number"]:focus,
+        textarea:focus {
+            border-color: var(--primary-btn);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        textarea {
+            resize: vertical;
+        }
+
+        .btn-submit {
+            background-color: var(--primary-btn);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: 500;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-family: inherit;
+            display: block;
+            width: 100%;
+            margin-top: 10px;
+            margin-bottom: 30px;
+        }
+
+        .btn-submit:hover {
+            background-color: var(--primary-hover);
+        }
+
+        /* Tarjeta de calificación final destacada */
+        .grade-card {
+            background-color: #f0fdf4;
+            border-color: #bbf7d0;
+        }
+
+        .grade-card h2 {
+            color: #166534;
+            border-bottom-color: #bbf7d0;
+        }
+
+        .grade-card h3 {
+            font-size: 24px;
+            color: #15803d;
+            margin-top: 16px;
+            margin-bottom: 0;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    {% if grading_errors %}
+    <div class="error-message">
+        {% for error in grading_errors %}
+        <p>{{ error }}</p>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+
+    <h1>Revisión de entrega</h1>
+
+    <!-- Datos del estudiante -->
+    <div class="card">
+        <h2>{{ response.form.title }}</h2>
+
+        <p>
+            <strong>Estudiante:</strong>
+            {{ response.participation.student_name }}
+        </p>
+
+        <p>
+            <strong>Cédula:</strong>
+            {{ response.participation.student_id }}
+        </p>
+
+        <p>
+            <strong>Correo:</strong>
+            {{ response.participation.email }}
+        </p>
+    </div>
+
+    <!-- Formulario de revisión -->
+
+    <!-- Formulario de revisión -->
+
+    {% if is_graded and not edit_mode %}
+    <div class="card">
+        <p style="color: #15803d; font-weight: 600;">
+            Esta evaluación ya fue calificada.
+        </p>
+
+        <a href="?edit=1" class="btn-submit"
+           style="text-align:center; text-decoration:none; box-sizing:border-box;">
+            Modificar calificación
+        </a>
+    </div>
+    {% endif %}
+
+    {% if not is_graded or edit_mode %}
+    <form method="POST">
+        {% csrf_token %}
+
+        {% if edit_mode %}
+        <input type="hidden" name="edit_mode" value="1">
+        {% endif %}
+
+        {% for answer in answers_for_review %}
+        <div class="card">
+            <h3>Pregunta {{ forloop.counter }}</h3>
+
+            <p><strong>Enunciado:</strong> {{ answer.question_text }}</p>
+
+            {% if answer.question_image %}
+            <div style="margin: 12px 0 20px;">
+                <img
+                        src="{{ answer.question_image }}"
+                        alt="Imagen de la pregunta {{ forloop.counter }}"
+                        style="
+                display: block;
+                max-width: 100%;
+                max-height: 400px;
+                object-fit: contain;
+                border-radius: 8px;
+                border: 1px solid #e2e8f0;
+            "
+                >
+            </div>
+            {% endif %}
+
+            <p><strong>Respuesta:</strong></p>
+
+            {% if answer.value.code %}
+            <pre>{{ answer.value.code }}</pre>
+            {% elif answer.value.items %}
+            <pre>{{ answer.value }}</pre>
+            {% else %}
+            <pre>{{ answer.value }}</pre>
+            {% endif %}
+
+            <p>
+                <strong>Puntaje máximo:</strong>
+                {{ answer.max_points }}
+            </p>
+
+            {% if answer.correct != None %}
+            <p>
+                <strong>Resultado automático:</strong>
+                {% if answer.correct %}
+                <span style="color:#15803d; font-weight:600;">Correcta</span>
+                {% else %}
+                <span style="color:#ef4444; font-weight:600;">Incorrecta</span>
+                {% endif %}
+            </p>
+            {% else %}
+            <div class="form-group">
+                <label>Puntaje asignado:</label>
+                <input type="number"
+                       name="manual_points_{{ answer.question }}"
+                       min="0"
+                       max="{{ answer.max_points }}"
+                       step="0.1"
+                       value="{{ answer.manual_points|default_if_none:'' }}"
+                       required>
+            </div>
+
+            <div class="form-group">
+                <label>Observaciones:</label>
+                <textarea
+                        name="feedback_{{ answer.question }}"
+                        rows="3">{{ answer.feedback|default_if_none:'' }}</textarea>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <button class="btn-submit" type="submit">
+            {% if edit_mode %}
+            Actualizar calificación
+            {% else %}
+            Guardar calificaciones
+            {% endif %}
+        </button>
+    </form>
+    {% endif %}
+
+
+    <!-- Calificación final -->
+    {% if response.data.grading_status == "graded" %}
+    <div class="card grade-card">
+        <h2>Calificación final</h2>
+
+        <p>
+            <strong>Puntaje automático:</strong>
+            {{ response.data.score.auto_earned_points }}
+        </p>
+
+        <p>
+            <strong>Puntaje manual:</strong>
+            {{ response.data.score.manual_earned_points }}
+        </p>
+
+        <h3>
+            Nota:
+            {{ response.data.score.earned_points }}
+            /
+            {{ response.data.score.total_points }}
+        </h3>
+    </div>
+    {% endif %}
+
+</div>
+</body>
+</html>

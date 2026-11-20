@@ -1,0 +1,35 @@
+
+# Entorno Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+
+# Archivos de Django
+db.sqlite3
+staticfiles/
+media/
+
+# Secretos
+.env
+.env.*
+
+# PyCharm
+.idea/
+
+# Otros proyectos y carpetas ajenas
+Arm.py
+VirtualTwins/
+build/
+cache/
+computer_vision/
+dist/
+edge_computing/
+metodos.ipynb
+plataforma_academica/
+respaldo.json
+retoComuna2.py
+script.py
+script1.py
+sklearnPracticas/

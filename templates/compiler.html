@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Compilador online</title>
+
+    <style>
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        padding: 24px;
+        background: #f9fafb; /* Fondo gris muy claro */
+        color: #111827; /* Texto oscuro */
+        font-family: Arial, sans-serif;
+    }
+
+    .container { max-width: 1000px; margin: auto; }
+
+    .panel {
+        background: #ffffff; /* Panel blanco */
+        border: 1px solid #e5e7eb; /* Borde gris claro */
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05); /* Sombra suave opcional para destacar el panel */
+    }
+
+    h1, h2 { margin-top: 0; }
+
+    label { display: block; margin: 12px 0 7px; font-weight: 500; }
+
+    textarea, select {
+        width: 100%;
+        padding: 12px;
+        border: 1px solid #d1d5db; /* Borde medio */
+        border-radius: 6px;
+        background: #ffffff;
+        color: #111827;
+        font: 14px Consolas, "Courier New", monospace;
+    }
+
+    textarea:focus, select:focus {
+        outline: none;
+        border-color: #2563eb;
+        box-shadow: 0 0 0 1px #2563eb;
+    }
+
+    textarea { resize: vertical; line-height: 1.5; }
+    #code { min-height: 320px; }
+
+    button {
+        padding: 11px 16px;
+        border: none;
+        border-radius: 6px;
+        background: #2563eb; /* Azul primario que funciona bien en ambos modos */
+        color: white;
+        cursor: pointer;
+        font-size: 14px;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .secondary {
+        background: #e5e7eb; /* Botón secundario gris claro */
+        color: #374151; /* Texto oscuro para el secundario */
+    }
+    .secondary:hover { background: #d1d5db; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+    .muted { color: #6b7280; font-size: 13px; line-height: 1.5; } /* Texto atenuado más oscuro */
+
+    #status { margin-bottom: 12px; color: #2563eb; } /* Azul más oscuro para destacar en fondo claro */
+
+    /* Consola */
+    #term {
+        min-height: 220px;
+        max-height: 520px;
+        overflow: auto;
+        padding: 16px;
+        background: #f3f4f6; /* Fondo gris claro para la terminal */
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        color: #1f2937; /* Texto de terminal oscuro */
+        font: 14px/1.6 Consolas, "Courier New", monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        cursor: text;
+    }
+    #term .err { color: #dc2626; } /* Rojo adaptado a modo claro */
+    #term .info { color: #6b7280; } /* Gris adaptado a modo claro */
+
+    #termIn {
+        display: inline-block;
+        width: 2ch;
+        max-width: 100%;
+        padding: 0;
+        border: 0;
+        border-bottom: 1px solid #16a34a; /* Verde oscuro para el prompt */
+        border-radius: 0;
+        background: transparent;
+        color: #1f2937;
+        font: inherit;
+        outline: none;
+        caret-color: #16a34a; /* Cursor verde oscuro */
+    }
+
+    @media (max-width: 600px) {
+        body { padding: 12px; }
+        .panel { padding: 14px; }
+    }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>Compilador online</h1>
+
+    <section class="panel">
+        <h2>Editor de código</h2>
+
+        <label for="language">Lenguaje</label>
+        <select id="language">
+            <option value="cpp" selected>C++</option>
+        </select>
+
+        <label for="code">Código fuente</label>
+
+        <textarea id="code" spellcheck="false">#include <iostream>
+using namespace std;
+
+int main() {
+    return 0;
+}</textarea>
+
+        <div class="toolbar">
+            <button id="run" type="button">▶ Ejecutar código</button>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Consola</h2>
+
+        <div id="status">Esperando código...</div>
+
+        <div id="term" aria-live="polite">La consola aparecerá aquí al ejecutar el programa.</div>
+
+        <div class="toolbar">
+            <button id="eof" type="button" class="secondary" disabled>
+                Fin de entrada (Enter)
+            </button>
+        </div>
+
+    </section>
+
+</div>
+
+<script>
+    // Marca que el programa imprime cuando se queda sin datos y necesita más.
+    const MARK = "@@JB_INPUT@@";
+
+    // Se antepone al código C++. Reemplaza el búfer de cin: si no quedan datos,
+    // imprime la marca y termina. También muestra (eco) cada línea consumida,
+    // como haría una terminal. "#line 1" conserva los números de línea del usuario.
+    const CPP = String.raw`#include <iostream>
+#include <string>
+#include <cstdio>
+#include <cstdlib>
+#define sync_with_stdio(x) sync_with_stdio(true)
+#define srand(s) srand(JB_SEED)
+namespace jb_ {
+struct B : std::streambuf {
+  std::string l;
+  int_type underflow() override {
+    if (gptr() < egptr()) return traits_type::to_int_type(*gptr());
+    l.clear();
+    int c;
+    while ((c = std::getc(stdin)) != EOF) { l += (char)c; if (c == '\n') break; }
+    if (l.empty()) {
+      if (JB_EOF) return traits_type::eof();
+      std::cout.flush();
+      std::fputs("@MARK@", stdout);
+      std::fflush(stdout);
+      ::_Exit(0);
+    }
+    std::cout << l << std::flush;
+    setg(&l[0], &l[0], &l[0] + l.size());
+    return traits_type::to_int_type(*gptr());
+  }
+};
+B b_;
+struct H { H() { std::cin.rdbuf(&b_); } } h_;
+}
+#line 1
+`;
+
+    // Equivalente para Python (ocupa 1 línea; los errores se corrigen en pantalla).
+    const PY = String.raw`import sys, os, builtins
+EOF = @EOF@
+class S:
+    def readline(self, *a):
+        l = sys.__stdin__.readline()
+        if not l:
+            if EOF: return ''
+            sys.stdout.write('@MARK@'); sys.stdout.flush(); os._exit(0)
+        sys.stdout.write(l)
+        return l
+    def read(self, *a):
+        r = ''
+        while True:
+            l = self.readline()
+            if not l: return r
+            r += l
+    def readlines(self, *a): return list(iter(self.readline, ''))
+    def __iter__(self): return iter(self.readline, '')
+    def isatty(self): return False
+sys.stdin = S()
+def inp(p=''):
+    sys.stdout.write(str(p)); sys.stdout.flush()
+    l = sys.stdin.readline()
+    if not l: raise EOFError('EOF when reading a line')
+    return l.rstrip('\n')
+builtins.input = inp
+`;
+
+    const $ = id => document.getElementById(id);
+    const codeEl = $("code"), langEl = $("language");
+    const runBtn = $("run"), eofBtn = $("eof");
+    const term = $("term"), statusBox = $("status");
+
+    // Campo de escritura que aparece dentro de la consola.
+    const termIn = document.createElement("input");
+    termIn.type = "text";
+    termIn.id = "termIn";
+    termIn.autocomplete = "off";
+    termIn.spellcheck = false;
+    termIn.setAttribute("aria-label", "Entrada del programa");
+
+    let inputs = [];   // líneas que el usuario ya escribió
+    let eof = false;   // true tras pulsar Ctrl+D
+    let seed = 1;      // semilla fija por sesión para que srand() sea repetible
+    let runId = 0;     // descarta respuestas de ejecuciones antiguas
+    let lastOut = "";
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    function buildSource() {
+        const code = codeEl.value;
+        if (langEl.value === "cpp") {
+            return `#define JB_EOF ${eof ? 1 : 0}\n#define JB_SEED ${seed}u\n` +
+                CPP.replace("@MARK@", MARK) + code;
+        }
+        const pre = PY.replace("@MARK@", MARK).replace("@EOF@", eof ? "True" : "False");
+        return `exec(${JSON.stringify(pre)}, {})\n` + code;
+    }
+
+    // Misma comunicación con tu backend Django de siempre.
+    async function judge(code, language, stdin) {
+        const csrf = document.cookie
+            .split("; ")
+            .find(row => row.startsWith("csrftoken="))
+            ?.split("=")[1];
+
+        const res = await fetch("/assessments/run-code/", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRFToken": csrf || ""
+            },
+            body: new URLSearchParams({ code, language, stdin }),
+            credentials: "same-origin"
+        });
+
+        const sub = await res.json();
+        if (!res.ok || !sub.token) {
+            throw new Error(sub.error || "No se pudo enviar el código.");
+        }
+
+        for (let i = 0; i < 60; i++) {
+            await sleep(i === 0 ? 600 : 400);
+            const check = await fetch(
+                `/assessments/code-result/${sub.token}/`,
+                { credentials: "same-origin" }
+            );
+            const r = await check.json();
+            if (!check.ok) throw new Error(r.error || "Error consultando el resultado.");
+            if (r.status?.id > 2) return r; // 1 = en cola, 2 = procesando
+        }
+        throw new Error("La ejecución tardó demasiado.");
+    }
+
+    // Pinta la salida con textContent (nunca innerHTML) por seguridad.
+    function show(text, tail) {
+        term.replaceChildren(document.createTextNode(text));
+        for (const t of tail) {
+            const s = document.createElement("span");
+            s.className = t.cls;
+            s.textContent = t.text;
+            term.append(s);
+        }
+        term.scrollTop = term.scrollHeight;
+    }
+
+    async function execute() {
+        const id = ++runId;
+        const lang = langEl.value;
+        termIn.remove();
+        eofBtn.disabled = true;
+        statusBox.textContent = "Ejecutando...";
+
+        try {
+            const stdin = inputs.map(l => l + "\n").join("");
+            const r = await judge(buildSource(), lang, stdin);
+            if (id !== runId) return;
+
+            const raw = r.stdout || "";
+            const waiting = raw.includes(MARK);
+            lastOut = waiting ? raw.split(MARK)[0] : raw;
+
+            let err = [r.compile_output, r.stderr, r.message].filter(Boolean).join("\n");
+            // En Python el preámbulo ocupa la línea 1: restamos 1 a los números de línea.
+            if (lang === "python") {
+                err = err.replace(/line (\d+)/g, (m, n) => "line " + Math.max(1, n - 1));
+            }
+
+            const tail = [];
+            if (err) tail.push({ cls: "err", text: "\n" + err });
+            if (!waiting) {
+                tail.push({
+                    cls: "info",
+                    text: `\n[Programa finalizado: ${r.status?.description || "N/D"}, ` +
+                          `${r.time ?? "N/D"} s, ${r.memory ?? "N/D"} KB]`
+                });
+            }
+            show(lastOut, tail);
+
+            if (waiting) {
+                termIn.value = "";
+                termIn.style.width = "2ch";
+                term.append(termIn);
+                termIn.focus();
+                term.scrollTop = term.scrollHeight;
+                eofBtn.disabled = false;
+                statusBox.textContent = "El programa espera datos: escríbelos en la consola y pulsa Enter.";
+            } else {
+                statusBox.textContent = "Ejecución finalizada.";
+            }
+        } catch (error) {
+            if (id !== runId) return;
+            show(lastOut, [{ cls: "err", text: "\nError: " + error.message }]);
+            statusBox.textContent = "No se pudo completar la ejecución.";
+        }
+    }
+
+    function submit(value) {
+        inputs.push(value);
+        lastOut += value + "\n"; // eco inmediato mientras llega la respuesta
+        show(lastOut, []);
+        execute();
+    }
+
+    function sendEof() {
+        if (eofBtn.disabled) return;
+        eof = true;
+        show(lastOut, []);
+        execute();
+    }
+
+    termIn.addEventListener("input", () => {
+        termIn.style.width = Math.max(2, termIn.value.length + 1) + "ch";
+    });
+
+    termIn.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            submit(termIn.value);
+        } else if (e.ctrlKey && e.key.toLowerCase() === "d") {
+            e.preventDefault();
+            sendEof();
+        }
+    });
+
+    term.addEventListener("click", () => {
+        if (termIn.isConnected && !getSelection().toString()) termIn.focus();
+    });
+
+    eofBtn.addEventListener("click", sendEof);
+
+    runBtn.addEventListener("click", () => {
+        inputs = [];
+        eof = false;
+        lastOut = "";
+        seed = 1 + Math.floor(Math.random() * 1000000);
+        execute();
+    });
+</script>
+
+</body>
+</html>

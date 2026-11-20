@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Resultados de evaluación</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            background: #f9fafb;
+            color: #111827;
+            font-family: Arial, sans-serif;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 18px;
+        }
+
+        h1, h2, h3 {
+            margin-top: 0;
+        }
+
+        h2 {
+            font-size: 19px;
+        }
+
+        .muted {
+            color: #6b7280;
+            font-size: 14px;
+        }
+
+        .score {
+            font-size: 32px;
+            font-weight: bold;
+            color: #15803d;
+        }
+
+        .feedback {
+            background: #f3f4f6;
+            border-radius: 7px;
+            padding: 14px;
+            margin-top: 12px;
+            white-space: pre-wrap;
+        }
+
+        .correct {
+            color: #15803d;
+            font-weight: bold;
+        }
+
+        .incorrect {
+            color: #dc2626;
+            font-weight: bold;
+        }
+
+        .pending {
+            color: #b45309;
+            font-weight: bold;
+        }
+
+        .answer {
+            background: #f9fafb;
+            padding: 12px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 12px 18px;
+            border-radius: 6px;
+            background: #2563eb;
+            color: white;
+            text-decoration: none;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+
+            .card {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    {% if error %}
+
+    <section class="card">
+        <h2>No se pudieron consultar los resultados</h2>
+        <p class="muted">{{ error }}</p>
+    </section>
+
+    {% else %}
+
+    <section class="card">
+        <h1>{{ form.title }}</h1>
+
+        <p>
+            <strong>Estudiante:</strong>
+            {{ participation.student_name }}
+        </p>
+
+        <p>
+            <strong>Fecha de entrega:</strong>
+            {{ response.submitted_at|date:"d/m/Y H:i" }}
+        </p>
+
+        {% if is_graded %}
+
+        <p class="score">
+            {{ score.earned_points|floatformat:2 }}
+            /
+            {{ score.total_points|floatformat:2 }}
+        </p>
+
+        <p class="correct">
+            Evaluación calificada
+        </p>
+
+        {% else %}
+
+        <p class="pending">
+            Evaluación pendiente de calificación.
+        </p>
+
+        <p class="muted">
+            El profesor todavía no ha publicado los resultados.
+            Vuelve a consultar esta página más adelante.
+        </p>
+
+        {% endif %}
+    </section>
+
+    {% if is_graded %}
+
+    {% for answer in results %}
+
+    <section class="card">
+
+        <h2>
+            Pregunta {{ forloop.counter }}
+        </h2>
+
+        <p>
+            <strong>Enunciado:</strong>
+            {{ answer.question_text }}
+        </p>
+
+        <p>
+            <strong>Tu respuesta:</strong>
+        </p>
+
+        <div class="answer">{{ answer.display_value|default:"Sin respuesta" }}</div>
+
+        <p>
+            <strong>Puntaje:</strong>
+            {{ answer.earned_points|floatformat:2 }}
+            /
+            {{ answer.max_points|floatformat:2 }}
+        </p>
+
+        {% if answer.correct != None %}
+
+        {% if answer.correct %}
+        <p class="correct">
+            Respuesta correcta
+        </p>
+        {% else %}
+        <p class="incorrect">
+            Respuesta incorrecta
+        </p>
+        {% endif %}
+
+        {% endif %}
+
+        {% if answer.feedback %}
+
+        <div class="feedback">
+            <strong>Retroalimentación del profesor</strong>
+
+            <p>{{ answer.feedback }}</p>
+        </div>
+
+        {% endif %}
+
+    </section>
+
+    {% endfor %}
+
+    {% endif %}
+
+    {% endif %}
+
+
+</div>
+</body>
+</html>
