@@ -5,7 +5,7 @@ from django.shortcuts import redirect, render
 
 
 urlpatterns = [
-    path("", lambda request: redirect("accounts:login")),
+    path("", lambda request: redirect("accounts:teacher_login")),
 
     path("admin/", admin.site.urls),
     path("accounts/", include("accounts.urls")),
