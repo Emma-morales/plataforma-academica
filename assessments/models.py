@@ -80,6 +80,14 @@ class FormRecord(models.Model):
     title = models.CharField(max_length=200)
     created = models.BigIntegerField(default=0)
     questions = models.JSONField(default=list)
+
+    # Duración del examen en minutos.
+    # 0 significa que no tiene límite de tiempo.
+    time_limit_minutes = models.PositiveIntegerField(
+        default=0,
+        verbose_name="Duración en minutos"
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

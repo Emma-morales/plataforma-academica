@@ -26,6 +26,8 @@ from django.http import Http404
 
 from decimal import Decimal, InvalidOperation
 
+from datetime import timedelta
+
 
 def teacher_required(view_func):
     @login_required
@@ -331,6 +333,7 @@ def serialize_form(form):
         "title": form.title,
         "created": form.created,
         "questions": form.questions,
+        "time_limit_minutes": form.time_limit_minutes,
     }
 
 
@@ -351,6 +354,7 @@ def serialize_form_for_student(form):
         "title": form.title,
         "created": form.created,
         "questions": questions,
+        "time_limit_minutes": form.time_limit_minutes,
     }
 
 
@@ -378,6 +382,18 @@ def forms_api(request):
     title = payload.get("title")
     questions = payload.get("questions")
 
+    time_limit_minutes = payload.get("time_limit_minutes", 0)
+
+    if (
+            isinstance(time_limit_minutes, bool)
+            or not isinstance(time_limit_minutes, int)
+            or time_limit_minutes < 0
+    ):
+        return JsonResponse(
+            {"error": "La duración debe ser un número entero igual o mayor que cero."},
+            status=400,
+        )
+
     if (
             not isinstance(form_id, str)
             or not form_id.strip()
@@ -403,6 +419,7 @@ def forms_api(request):
         title=title.strip()[:200],
         created=payload.get("created", 0),
         questions=questions,
+        time_limit_minutes=time_limit_minutes,
     )
 
     return JsonResponse(serialize_form(form), status=201)
@@ -410,7 +427,6 @@ def forms_api(request):
 
 @require_GET
 def form_detail_api(request, form_id):
-    # Consultar un formulario por su identificador
     try:
         form = FormRecord.objects.get(pk=form_id)
     except FormRecord.DoesNotExist:
@@ -419,8 +435,46 @@ def form_detail_api(request, form_id):
             status=404,
         )
 
-    return JsonResponse(serialize_form_for_student(form))
+    data = serialize_form_for_student(form)
 
+    # Si el examen tiene límite de tiempo, recuperar la participación.
+    if form.time_limit_minutes > 0:
+        participation_id = request.session.get(
+            f"participation_{form.id}"
+        )
+
+        if not participation_id:
+            return JsonResponse(
+                {"error": "No tienes una sesión de estudiante válida."},
+                status=403,
+            )
+
+        try:
+            participation = Participation.objects.get(
+                pk=participation_id,
+                form=form,
+            )
+        except Participation.DoesNotExist:
+            return JsonResponse(
+                {"error": "No se encontró tu participación."},
+                status=403,
+            )
+
+        deadline = (
+            participation.started_at
+            + timedelta(minutes=form.time_limit_minutes)
+        )
+
+        remaining_seconds = max(
+            0,
+            int((deadline - timezone.now()).total_seconds())
+        )
+
+        data["remaining_seconds"] = remaining_seconds
+    else:
+        data["remaining_seconds"] = None
+
+    return JsonResponse(data)
 
 @require_POST
 def form_responses_api(request, form_id):
@@ -467,6 +521,31 @@ def form_responses_api(request, form_id):
             status=400,
         )
 
+    if not isinstance(payload, dict):
+        return JsonResponse(
+            {"error": "Los datos enviados no son válidos."},
+            status=400,
+        )
+
+    # Validar límite de tiempo desde el servidor.
+    if form.time_limit_minutes > 0:
+        deadline = (
+            participation.started_at
+            + timedelta(minutes=form.time_limit_minutes)
+        )
+
+        now = timezone.now()
+        auto_submit = payload.get("auto_submit") is True
+
+        if now > deadline and not auto_submit:
+            return JsonResponse(
+                {
+                    "error": "El tiempo de la evaluación ha terminado."
+                },
+                status=403,
+            )
+
+
     answers = payload.get("answers")
 
     if not isinstance(answers, list):
@@ -483,8 +562,13 @@ def form_responses_api(request, form_id):
     reviewed_answers = []
 
     for answer in answers:
-        question_id = answer.get("question")
+        if not isinstance(answer, dict):
+            return JsonResponse(
+                {"error": "Una respuesta tiene un formato inválido."},
+                status=400,
+            )
 
+        question_id = answer.get("question")
         question = question_map.get(question_id)
 
         if not question:
@@ -500,13 +584,12 @@ def form_responses_api(request, form_id):
 
         if question["type"] == "choice":
             correct = question.get("correct")
-
             selected = value if isinstance(value, list) else []
 
             is_correct = (
-                    correct is not None
-                    and len(selected) == len(correct)
-                    and set(selected) == set(correct)
+                correct is not None
+                and len(selected) == len(correct)
+                and set(selected) == set(correct)
             )
 
             if is_correct:
@@ -555,7 +638,6 @@ def form_responses_api(request, form_id):
         "response_id": response.pk,
         "score": data["score"],
     }, status=201)
-
 
 @require_http_methods(["GET", "POST"])
 def identify_student(request, form_id):

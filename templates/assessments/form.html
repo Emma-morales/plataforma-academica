@@ -654,6 +654,12 @@ builtins.input = inp
         const blank = () => [{t: "", ok: false}, {t: "", ok: false}];
         let type = "choice", opts = blank(), draft = "", img = "", multi = false;
         const title = h("input", {placeholder: "Ej.: Examen de arreglos en C++"});
+        const duration = h("input", {
+            type: "number",
+            min: 0,
+            step: 1,
+            value: 0
+        });
         const count = h("p", {class: "muted"});
         const list = h("ol", {});
         const editor = h("section", {class: "panel"});
@@ -835,7 +841,13 @@ builtins.input = inp
 
         async function finish() {
             const t = title.value.trim();
+            const minutes = Number(duration.value);
             msg.className = "msg";
+
+            if (!Number.isInteger(minutes) || minutes < 0) {
+                msg.textContent = "La duración debe ser un número entero igual o mayor que cero.";
+                return;
+            }
 
             if (!t) {
                 msg.textContent = "Ponle un título al formulario.";
@@ -852,7 +864,8 @@ builtins.input = inp
                     id: uid(),
                     title: t,
                     created: Date.now(),
-                    questions: qs
+                    questions: qs,
+                    time_limit_minutes: minutes
                 });
 
                 const link = location.origin +
@@ -914,6 +927,7 @@ builtins.input = inp
 
             h("section", {class: "panel"},
                 field("Título del formulario", title),
+                field("Duración del examen en minutos (0 = sin límite)", duration),
 
                 h("div", {class: "toolbar"},
                     h("button", {
@@ -960,6 +974,14 @@ builtins.input = inp
         const msg = h("div", {class: "msg"});
         const answerArea = h("div", {id: "answer-area"});
 
+        const timerDisplay = h("div", {
+            class: "panel",
+            style: "font-size:22px; font-weight:bold; text-align:center; color:#dc2626;"
+        });
+
+        let timerInterval = null;
+        let isAutoSubmitting = false;
+
 // Bloquear pegar contenido.
         answerArea.addEventListener("paste", e => {
             e.preventDefault();
@@ -987,6 +1009,9 @@ builtins.input = inp
 
         $app.append(
             h("h1", {}, f.title),
+            ...(f.remaining_seconds !== null && f.remaining_seconds !== undefined
+                ? [timerDisplay]
+                : []),
             answerArea
         );
 
@@ -1052,75 +1077,114 @@ builtins.input = inp
             );
         });
 
+        const submitButton = h("button", {
+            onclick: async e => {
+                const b = e.target;
+                b.disabled = true;
+                msg.textContent = "";
+
+                try {
+                    const answers = f.questions.map((q, i) => ({
+                        question: q.id,
+                        value: getters[i]()
+                    }));
+
+                    await db.answer(f.id, {
+                        at: Date.now(),
+                        answers,
+                        auto_submit: isAutoSubmitting
+                    });
+
+                    // Detener el temporizador.
+                    if (timerInterval) {
+                        clearInterval(timerInterval);
+                    }
+
+                    // Limpiar el código ejecutado temporalmente.
+                    f.questions.forEach(q =>
+                        ls.del(`jb_runs_${f.id}_${q.id}`)
+                    );
+
+                    // Pantalla final para el estudiante.
+                    $app.replaceChildren(
+                        h("section", {
+                                class: "panel",
+                                style: "text-align:center; padding:40px 20px;"
+                            },
+                            h("div", {
+                                style: "font-size:64px; color:#16a34a; margin-bottom:16px;"
+                            }, "✓"),
+
+                            h("h2", {},
+                                "¡Gracias por tu participación!"
+                            ),
+
+                            h("p", {class: "muted"},
+                                "Tu evaluación fue enviada correctamente."
+                            ),
+
+                            h("p", {class: "muted"},
+                                "Tus respuestas han sido registradas y serán revisadas por el profesor."
+                            ),
+
+                            h("p", {class: "ok"},
+                                "Tu entrega fue registrada correctamente."
+                            ),
+
+                            h("p", {},
+                                h("a", {
+                                    class: "btn",
+                                    href: `/assessments/forms/${f.id}/results/`
+                                }, "Consultar mis resultados")
+                            )
+                        )
+                    );
+
+                } catch (err) {
+                    msg.textContent =
+                        "No se pudieron enviar: " + err.message;
+
+                    b.disabled = false;
+                }
+            }
+        }, "Enviar respuestas");
+
         answerArea.append(
             msg,
-            h("div", {class: "toolbar"},
-                h("button", {
-                    onclick: async e => {
-                        const b = e.target;
-                        b.disabled = true;
-                        msg.textContent = "";
-
-                        try {
-                            const answers = f.questions.map((q, i) => ({
-                                question: q.id,
-                                value: getters[i]()
-                            }));
-
-                            await db.answer(f.id, {
-                                at: Date.now(),
-                                answers
-                            });
-
-                            f.questions.forEach(q =>
-                                ls.del(`jb_runs_${f.id}_${q.id}`)
-                            );
-
-                            // Pantalla final para el estudiante
-                            $app.replaceChildren(
-                                h("section", {
-                                        class: "panel",
-                                        style: "text-align:center; padding:40px 20px;"
-                                    },
-                                    h("div", {
-                                        style: "font-size:64px; color:#16a34a; margin-bottom:16px;"
-                                    }, "✓"),
-
-                                    h("h2", {},
-                                        "¡Gracias por tu participación!"
-                                    ),
-
-                                    h("p", {class: "muted"},
-                                        "Tu evaluación fue enviada correctamente."
-                                    ),
-
-                                    h("p", {class: "muted"},
-                                        "Tus respuestas han sido registradas y serán revisadas por el profesor."
-                                    ),
-
-                                    h("p", {class: "ok"},
-                                        "Tu entrega fue registrada correctamente."
-                                    ),
-
-                                    h("p", {},
-                                        h("a", {
-                                            class: "btn",
-                                            href: `/assessments/forms/${f.id}/results/`
-                                        }, "Consultar mis resultados")
-                                    )
-                                )
-                            );
-
-                        } catch (err) {
-                            msg.textContent =
-                                "No se pudieron enviar: " + err.message;
-
-                            b.disabled = false;
-                        }
-                    }
-                }, "Enviar respuestas")
-            )
+            h("div", {class: "toolbar"}, submitButton)
         );
+
+        // Activar temporizador si el examen tiene límite de tiempo.
+        if (
+            f.remaining_seconds !== null &&
+            f.remaining_seconds !== undefined
+        ) {
+            let remaining = f.remaining_seconds;
+
+            const updateTimer = () => {
+                const minutes = Math.floor(remaining / 60);
+                const seconds = remaining % 60;
+
+                timerDisplay.textContent =
+                    `Tiempo restante: ${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+
+                if (remaining <= 0) {
+                    clearInterval(timerInterval);
+
+                    timerDisplay.textContent =
+                        "¡Tiempo agotado! Enviando respuestas...";
+
+                    isAutoSubmitting = true;
+                    submitButton.click();
+                    return;
+                }
+
+                remaining--;
+            };
+
+            updateTimer();
+            timerInterval = setInterval(updateTimer, 1000);
+        }
     }
 
 
